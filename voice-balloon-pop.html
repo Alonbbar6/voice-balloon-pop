@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Balloon Pop!</title>
+    <style>
+        /* Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            background: linear-gradient(135deg, #87CEEB, #E0F7FA);
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Game Container */
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Game UI */
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        #score-display {
+            background: rgba(255, 255, 255, 0.8);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #333;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        #mic-controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #mic-button {
+            background: #FF4081;
+            border: none;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s, background 0.2s;
+            pointer-events: auto;
+        }
+
+        #mic-button:hover {
+            transform: scale(1.05);
+        }
+
+        #mic-button.muted {
+            background: #9E9E9E;
+        }
+
+        #mic-button i {
+            font-size: 24px;
+            color: white;
+        }
+
+        #volume-display {
+            width: 100%;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        #volume-level {
+            height: 100%;
+            width: 0%;
+            background: #4CAF50;
+            transition: width 0.1s;
+        }
+
+        /* Balloons */
+        .balloon {
+            position: absolute;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.2s;
+            transform-origin: center bottom;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+        }
+
+        .balloon::after {
+            content: '';
+            position: absolute;
+            bottom: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: 15px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .balloon.popping {
+            animation: pop 0.3s forwards;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.8; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        /* Game Over Screen */
+        #game-over {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            display: none;
+        }
+
+        #game-over-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            text-align: center;
+            max-width: 80%;
+        }
+
+        #game-over h2 {
+            color: #FF4081;
+            margin-bottom: 1rem;
+            font-size: 2rem;
+        }
+
+        #final-score {
+            font-size: 1.5rem;
+            margin: 1rem 0;
+        }
+
+        #restart-button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1.2rem;
+            border-radius: 25px;
+            cursor: pointer;
+            margin-top: 1rem;
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        #restart-button:hover {
+            background: #45a049;
+            transform: scale(1.05);
+        }
+
+        /* Instructions */
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+            padding: 0 20px;
+            z-index: 100;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 600px) {
+            #score-display {
+                font-size: 1.2rem;
+                padding: 8px 15px;
+            }
+
+            #mic-button {
+                width: 50px;
+                height: 50px;
+            }
+
+            #instructions {
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body>
+    <div id="game-container">
+        <div id="ui">
+            <div id="score-display">Score: <span id="score">0</span></div>
+            <div id="mic-controls">
+                <button id="mic-button" aria-label="Toggle Microphone">
+                    <i class="fas fa-microphone"></i>
+                </button>
+                <div id="volume-display">
+                    <div id="volume-level"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="instructions">
+            <p>Make noise to pop the balloons! Louder sounds pop bigger balloons.</p>
+        </div>
+
+        <div id="game-over">
+            <div id="game-over-content">
+                <h2>Game Over!</h2>
+                <p>Your final score:</p>
+                <div id="final-score">0</div>
+                <button id="restart-button">Play Again</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game variables
+        let score = 0;
+        let gameActive = false;
+        let animationFrameId;
+        let audioContext;
+        let analyser;
+        let microphone;
+        let dataArray;
+        let isMuted = false;
+        let balloons = [];
+        let lastSpawnTime = 0;
+        const SPAWN_INTERVAL = 1500; // ms between balloon spawns
+        const GAME_DURATION = 60000; // 1 minute game
+        let gameStartTime;
+
+        // DOM elements
+        const gameContainer = document.getElementById('game-container');
+        const scoreDisplay = document.getElementById('score');
+        const micButton = document.getElementById('mic-button');
+        const volumeLevel = document.getElementById('volume-level');
+        const gameOverScreen = document.getElementById('game-over');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const restartButton = document.getElementById('restart-button');
+
+        // Initialize the game
+        function initGame() {
+            // Reset game state
+            score = 0;
+            gameActive = true;
+            balloons = [];
+            lastSpawnTime = 0;
+            gameStartTime = Date.now();
+            updateScore(0);
+            
+            // Clear existing balloons
+            document.querySelectorAll('.balloon').forEach(balloon => balloon.remove());
+            
+            // Hide game over screen
+            gameOverScreen.style.display = 'none';
+            
+            // Start game loop
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            gameLoop();
+            
+            // Start spawning balloons
+            spawnBalloon();
+        }
+
+        // Game loop
+        function gameLoop() {
+            if (!gameActive) return;
+            
+            const currentTime = Date.now();
+            const elapsedTime = currentTime - gameStartTime;
+            
+            // Check if game time is up
+            if (elapsedTime >= GAME_DURATION) {
+                endGame();
+                return;
+            }
+            
+            // Spawn new balloons
+            if (currentTime - lastSpawnTime > SPAWN_INTERVAL) {
+                spawnBalloon();
+                lastSpawnTime = currentTime;
+            }
+            
+            // Update balloons
+            updateBalloons();
+            
+            // Continue the game loop
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // Spawn a new balloon
+        function spawnBalloon() {
+            if (!gameActive) return;
+            
+            const balloon = document.createElement('div');
+            balloon.className = 'balloon';
+            
+            // Random position (x) and size
+            const size = Math.random() * 60 + 40; // 40-100px
+            const x = Math.random() * (window.innerWidth - size);
+            const speed = Math.random() * 2 + 1; // 1-3 pixels per frame
+            
+            // Random color
+            const hue = Math.floor(Math.random() * 360);
+            const saturation = 70 + Math.random() * 30; // 70-100%
+            const lightness = 50 + Math.random() * 30; // 50-80%
+            const color = `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+            
+            // Set balloon styles
+            balloon.style.width = `${size}px`;
+            balloon.style.height = `${size * 1.2}px`; // Slightly taller than wide
+            balloon.style.left = `${x}px`;
+            balloon.style.bottom = `-${size * 1.5}px`; // Start below the screen
+            balloon.style.backgroundColor = color;
+            balloon.style.boxShadow = `inset -5px -5px 10px rgba(0, 0, 0, 0.2)`;
+            
+            // Store balloon data
+            const balloonData = {
+                element: balloon,
+                size: size,
+                speed: speed,
+                popped: false
+            };
+            
+            // Add to DOM
+            gameContainer.appendChild(balloon);
+            balloons.push(balloonData);
+            
+            // Add points based on size (smaller balloons are harder to pop)
+            balloonData.points = Math.ceil(100 / (size / 40));
+        }
+
+        // Update balloon positions and check for pops
+        function updateBalloons() {
+            const currentTime = Date.now();
+            const volume = getVolumeLevel();
+            
+            // Update volume display
+            volumeLevel.style.width = `${Math.min(volume * 5, 100)}%`;
+            
+            // Check each balloon
+            balloons.forEach((balloon, index) => {
+                if (balloon.popped) return;
+                
+                const balloonEl = balloon.element;
+                const currentBottom = parseFloat(balloonEl.style.bottom);
+                const newBottom = currentBottom + balloon.speed;
+                
+                // Update position
+                balloonEl.style.bottom = `${newBottom}px`;
+                
+                // Check if balloon is popped by voice
+                if (volume > 0.3 && !isMuted) {
+                    const balloonRect = balloonEl.getBoundingClientRect();
+                    const balloonCenterY = balloonRect.top + balloonRect.height / 2;
+                    
+                    // Only pop if volume is high enough and balloon is in the middle of the screen
+                    if (volume * 5 > balloon.size / 20 && 
+                        balloonCenterY > window.innerHeight * 0.3 && 
+                        balloonCenterY < window.innerHeight * 0.9) {
+                        popBalloon(index);
+                        return;
+                    }
+                }
+                
+                // Remove if off screen
+                if (newBottom > window.innerHeight + 100) {
+                    balloonEl.remove();
+                    balloons.splice(index, 1);
+                }
+            });
+        }
+
+        // Pop a balloon
+        function popBalloon(index) {
+            const balloon = balloons[index];
+            if (!balloon || balloon.popped) return;
+            
+            balloon.popped = true;
+            const balloonEl = balloon.element;
+            
+            // Add pop animation
+            balloonEl.classList.add('popping');
+            
+            // Update score
+            updateScore(score + balloon.points);
+            
+            // Play pop sound
+            playPopSound(balloon.size);
+            
+            // Remove from DOM after animation
+            setTimeout(() => {
+                balloonEl.remove();
+                balloons.splice(index, 1);
+            }, 300);
+        }
+
+        // Play pop sound with pitch based on balloon size
+        function playPopSound(size) {
+            if (!audioContext) return;
+            
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.type = 'sine';
+            oscillator.frequency.value = 200 + (100 - size) * 2; // Higher pitch for smaller balloons
+            gainNode.gain.value = 0.1;
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.start();
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+            oscillator.stop(audioContext.currentTime + 0.5);
+        }
+
+        // Update score display
+        function updateScore(newScore) {
+            score = newScore;
+            scoreDisplay.textContent = score;
+        }
+
+        // Get current volume level from microphone
+        function getVolumeLevel() {
+            if (!analyser || isMuted) return 0;
+            
+            const data = new Uint8Array(analyser.frequencyBinCount);
+            analyser.getByteFrequencyData(data);
+            
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) {
+                sum += data[i];
+            }
+            
+            const average = sum / data.length / 255; // Normalize to 0-1
+            return Math.max(0, Math.min(1, average * 2)); // Scale for better sensitivity
+        }
+
+        // End the game
+        function endGame() {
+            gameActive = false;
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            
+            // Show game over screen
+            finalScoreDisplay.textContent = score;
+            gameOverScreen.style.display = 'flex';
+        }
+
+        // Initialize microphone
+        async function initMicrophone() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                
+                // Set up audio context
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                const source = audioContext.createMediaStreamSource(stream);
+                source.connect(analyser);
+                
+                analyser.fftSize = 256;
+                const bufferLength = analyser.frequencyBinCount;
+                dataArray = new Uint8Array(bufferLength);
+                
+                // Enable mic button
+                micButton.disabled = false;
+                
+                console.log('Microphone access granted');
+            } catch (err) {
+                console.error('Error accessing microphone:', err);
+                alert('Could not access microphone. Please make sure to allow microphone access to play the game.');
+            }
+        }
+
+        // Toggle mute
+        function toggleMute() {
+            isMuted = !isMuted;
+            micButton.classList.toggle('muted', isMuted);
+            micButton.innerHTML = isMuted ? '<i class="fas fa-microphone-slash"></i>' : '<i class="fas fa-microphone"></i>';
+            
+            if (isMuted) {
+                volumeLevel.style.width = '0%';
+            }
+        }
+
+        // Event Listeners
+        micButton.addEventListener('click', toggleMute);
+        restartButton.addEventListener('click', initGame);
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            // Update balloon positions if they go off screen
+            balloons.forEach(balloon => {
+                const balloonEl = balloon.element;
+                const currentLeft = parseFloat(balloonEl.style.left);
+                const maxLeft = window.innerWidth - balloon.size;
+                
+                if (currentLeft > maxLeft) {
+                    balloonEl.style.left = `${maxLeft}px`;
+                }
+            });
+        });
+
+        // Start the game when the page loads
+        window.addEventListener('load', () => {
+            // Initialize microphone
+            initMicrophone();
+            
+            // Start the game after a short delay
+            setTimeout(initGame, 1000);
+        });
+    </script>
+</body>
+</html>
