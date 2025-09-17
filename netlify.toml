@@ -1,0 +1,13 @@
+[build]
+  publish = "."
+  command = ""
+
+[[redirects]]
+  from = "/*"
+  to = "/voice-balloon-pop.html"
+  status = 200
+
+[[redirects]]
+  from = "/"
+  to = "/voice-balloon-pop.html"
+  status = 200
